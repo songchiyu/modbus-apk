@@ -1,0 +1,13 @@
+# Ignore build outputs
+*.apk
+*.aab
+*.jks
+*.keystore
+/build
+/app/build
+/app/release
+.idea/
+.gradle/
+local.properties
+*.iml
+.DS_Store

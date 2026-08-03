@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<title>Modbus 调试助手 v3.0</title>
+<script src="vendor/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg-app:#0F1115; --bg-surface:#1A1D24; --bg-surface2:#232732; --bg-elevated:#2C313D;
+  --border:#2E333D; --border-strong:#3A404D;
+  --text-primary:#E5E7EB; --text-secondary:#9CA3AF; --text-muted:#6B7280;
+  --value:#4ADE80; --value-alt:#22D3EE; --accent:#7C5CFC; --accent-soft:#5B3CC4;
+  --danger:#F87171; --warning:#FBBF24; --success:#34D399; --info:#3B82F6;
+  --grid:#1F232B;
+  --radius-lg:20px; --radius-md:14px; --radius-sm:10px;
+  --mono:'SF Mono',Menlo,Consolas,'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg-app);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5}
+input,select,textarea,button{font-family:inherit;font-size:inherit;color:inherit}
+input{background:var(--bg-surface2);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text-primary);width:100%;outline:none}
+input:focus{border-color:var(--accent)}
+input[type=number]{-webkit-appearance:none}
+input[type=range]{padding:0;background:transparent;border:none;height:30px}
+select{background:var(--bg-surface2);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text-primary);width:100%;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%239CA3AF' d='M6 8L2 4h8z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+label{display:block;color:var(--text-secondary);font-size:12px;margin-bottom:6px}
+button{background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);padding:12px 16px;font-weight:600;cursor:pointer;width:100%;transition:opacity .15s}
+button:active{opacity:.7}
+button:disabled{opacity:.4;cursor:not-allowed}
+.btn-secondary{background:var(--bg-elevated);color:var(--text-primary)}
+.btn-danger{background:var(--danger)}
+.btn-success{background:var(--success)}
+.btn-warn{background:var(--warning);color:#1A1D24}
+.btn-ghost{background:transparent;border:1px solid var(--border-strong);color:var(--text-secondary)}
+.btn-sm{padding:7px 12px;font-size:12px;border-radius:8px}
+
+.app{display:flex;flex-direction:column;height:100%;height:100dvh}
+.topbar{flex-shrink:0;background:var(--bg-surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:10px;padding-top:max(10px,env(safe-area-inset-top))}
+.topbar .logo{font-weight:700;font-size:16px}
+.topbar .dev-name{flex:1;text-align:center;color:var(--text-secondary);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .dot{width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex-shrink:0}
+.topbar .dot.on{background:var(--success)}
+.topbar .dot.err{background:var(--danger)}
+.icon-btn{background:transparent;border:none;width:32px;height:32px;color:var(--text-secondary);font-size:18px;padding:0;cursor:pointer}
+.icon-btn:active{color:var(--accent)}
+
+.pages{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position:relative}
+.page{display:none;padding:14px;padding-bottom:80px}
+.page.active{display:block}
+.card{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;margin-bottom:14px}
+.card-title{font-size:13px;color:var(--text-secondary);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+.form-row{display:flex;gap:10px;margin-bottom:10px}
+.form-row>*{flex:1}
+.value-display{font-family:var(--mono);color:var(--value);font-weight:700;font-size:1.1em}
+
+.tabbar{flex-shrink:0;background:var(--bg-elevated);border-top:1px solid var(--border);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;background:transparent;color:var(--text-muted);border:none;padding:8px 0 6px;font-size:11px;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:3px;border-top:2px solid transparent}
+.tabbar button .ic{font-size:20px;line-height:1}
+.tabbar button.active{color:var(--accent);border-top-color:var(--accent)}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--text-secondary);font-weight:500;padding:8px 6px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg-surface)}
+td{padding:8px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+td.mono{font-family:var(--mono);color:var(--value)}
+.table-wrap{max-height:340px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface)}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600}
+.tag.fc{background:var(--accent-soft);color:#fff}
+.tag.ok{background:rgba(52,211,153,.15);color:var(--success)}
+.tag.err{background:rgba(248,113,113,.15);color:var(--danger)}
+
+.chart-wrap{position:relative;height:240px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;overflow:hidden}
+.chart-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chart-controls .btn-sm{flex:0 0 auto}
+
+.history-item{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.history-item .time{color:var(--text-muted);font-family:var(--mono);white-space:nowrap}
+.history-item .msg{flex:1;word-break:break-all}
+.history-item.read .msg{color:var(--text-secondary)}
+.history-item.write .msg{color:var(--value-alt)}
+.history-item.error .msg{color:var(--danger)}
+.history-item.connect .msg{color:var(--info)}
+
+.toast-wrap{position:fixed;top:max(12px,env(safe-area-inset-top));left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:1000;pointer-events:none}
+.toast{background:var(--bg-elevated);color:var(--text-primary);padding:10px 18px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);font-size:13px;max-width:90%;box-shadow:0 4px 20px rgba(0,0,0,.5);opacity:0;transform:translateY(-10px);transition:.25s}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.danger{border-color:var(--danger);color:var(--danger)}
+.toast.success{border-color:var(--success);color:var(--success)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:999}
+.modal.show{display:flex}
+.modal-sheet{background:var(--bg-surface);width:100%;max-width:500px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:18px;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto;border:1px solid var(--border);border-bottom:none}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:12px}
+.field-group{margin-bottom:12px}
+
+.hold-btn{position:relative;overflow:hidden;background:var(--accent);}
+.hold-btn .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--success);transition:width .8s linear}
+.hold-btn .txt{position:relative;z-index:1}
+.hold-btn.confirming .txt{opacity:.9}
+
+.empty{text-align:center;color:var(--text-muted);padding:40px 20px;font-size:13px}
+.list-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;background:var(--bg-surface)}
+.list-item .info{flex:1;min-width:0}
+.list-item .info .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-item .info .sub{font-size:12px;color:var(--text-muted);font-family:var(--mono)}
+.list-item .actions{display:flex;gap:6px}
+.list-item .actions button{width:auto;padding:6px 10px;font-size:12px}
+.pill{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:4px}
+.pill.active{background:var(--success);color:#0F1115}
+
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{padding:6px 12px;border-radius:8px;background:var(--bg-surface2);border:1px solid var(--border-strong);color:var(--text-secondary);font-size:12px;cursor:pointer}
+.chip.active{background:var(--accent-soft);color:#fff;border-color:var(--accent)}
+
+.badge-mono{font-family:var(--mono);font-size:11px;color:var(--text-muted);background:var(--bg-surface2);padding:2px 6px;border-radius:4px}
+.config-row{display:grid;grid-template-columns:1fr 55px 60px 70px 55px 55px 30px 30px;gap:4px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
+.config-row input,.config-row select{padding:6px 4px;font-size:12px;border-radius:6px}
+.config-head{display:grid;grid-template-columns:1fr 55px 60px 70px 55px 55px 30px 30px;gap:4px;padding:6px 0;border-bottom:1px solid var(--border-strong);font-size:11px;color:var(--text-secondary);font-weight:600}
+.config-row .chk{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+.divider{height:1px;background:var(--border);margin:10px 0}
+.range-display{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);color:var(--value);font-size:16px;font-weight:700;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 顶部栏 -->
+  <div class="topbar">
+    <span class="logo">Modbus</span>
+    <span class="dev-name" id="topbar-dev">未选择设备</span>
+    <span class="dot" id="topbar-dot"></span>
+    <button class="icon-btn" onclick="refreshPage()" title="刷新">⟳</button>
+  </div>
+
+  <!-- 页面区 -->
+  <div class="pages">
+    <!-- ====== 设备页 ====== -->
+    <div class="page active" id="page-devices">
+      <div class="card">
+        <div class="card-title">设备管理 <span class="badge-mono" id="dev-count">0</span></div>
+        <div id="device-list"></div>
+        <button class="btn-secondary btn-sm" style="margin-top:8px" onclick="openDeviceEditor(null)">+ 添加设备</button>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-ghost btn-sm" onclick="exportDevices()">导出全部</button>
+          <button class="btn-ghost btn-sm" onclick="document.getElementById('import-devices').click()">导入</button>
+          <input type="file" id="import-devices" accept=".json" style="display:none" onchange="importDevices(event)">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">连接状态</div>
+        <div id="conn-status" class="empty">未连接</div>
+      </div>
+    </div>
+
+    <!-- ====== 仪表盘页 ====== -->
+    <div class="page" id="page-dashboard">
+      <div class="card">
+        <div class="card-title">
+          <span>实时数据</span>
+          <span class="badge-mono" id="poll-badge">已停止</span>
+        </div>
+        <div class="table-wrap" style="max-height:180px">
+          <table>
+            <thead><tr><th>名称</th><th>地址</th><th>原始值</th><th>显示值</th><th>单位</th></tr></thead>
+            <tbody id="live-tbody"><tr><td colspan="5" class="empty">无数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>示波器</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn-ghost btn-sm" id="chart-pause-btn" onclick="toggleChartPause()">⏸ 暂停</button>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        <div class="chart-controls">
+          <span style="color:var(--text-muted);font-size:12px;align-self:center">窗口:</span>
+          <button class="chip w-chip" data-w="60">60</button>
+          <button class="chip w-chip active" data-w="180">180</button>
+          <button class="chip w-chip" data-w="600">600</button>
+          <span style="flex:1"></span>
+          <span class="badge-mono" id="sample-count">0 采样</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">轮询</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+          <button class="btn-success" id="poll-btn" onclick="togglePoll()">▶ 启动</button>
+          <span style="color:var(--text-muted);font-size:12px">间隔:</span>
+          <button class="chip poll-chip" data-ms="500">500ms</button>
+          <button class="chip poll-chip active" data-ms="1000">1s</button>
+          <button class="chip poll-chip" data-ms="2000">2s</button>
+          <button class="chip poll-chip" data-ms="5000">5s</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted)" id="poll-info">先到「配置」页添加寄存器，再回来启动轮询</div>
+      </div>
+    </div>
+
+    <!-- ====== 配置页 ====== -->
+    <div class="page" id="page-config">
+      <!-- 快速扫描 -->
+      <div class="card">
+        <div class="card-title">快速扫描（像 ModScan32）</div>
+        <div class="form-row">
+          <div style="flex:1"><label>起始地址</label><input type="number" id="scan-addr" value="0" placeholder="如: 0"></div>
+          <div style="flex:1"><label>数量 (Length)</label><input type="number" id="scan-count" value="10" placeholder="如: 100"></div>
+          <div style="flex:1"><label>功能码</label>
+            <select id="scan-fc">
+              <option value="1">01 读线圈</option>
+              <option value="2">02 读离散</option>
+              <option value="3" selected>03 读保持</option>
+              <option value="4">04 读输入</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div style="flex:1"><label>格式</label>
+            <select id="scan-format">
+              <option value="int16">int16</option>
+              <option value="uint16">uint16</option>
+              <option value="float32" selected>float32</option>
+            </select>
+          </div>
+          <div style="flex:1"><label>名称前缀</label><input id="scan-prefix" value="寄存器" placeholder="如: 温度"></div>
+        </div>
+        <button onclick="quickScan()">🔍 扫描并添加</button>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:8px">
+          填起始地址和数量，点扫描会自动生成对应数量的点位。float32 每2个寄存器算1个点。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>寄存器配置表</span>
+          <span class="badge-mono" id="cfg-count">0</span>
+        </div>
+        <div class="config-head">
+          <span>名称</span><span>FC</span><span>地址</span><span>格式</span><span>缩放</span><span>单位</span><span style="text-align:center">曲线</span><span></span>
+        </div>
+        <div id="config-rows"></div>
+        <button class="btn-secondary btn-sm" style="margin-top:8px" onclick="addConfigRow()">+ 添加点位</button>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-ghost btn-sm" onclick="exportConfig()">导出配置</button>
+          <button class="btn-ghost btn-sm" onclick="document.getElementById('import-config').click()">导入</button>
+          <input type="file" id="import-config" accept=".json" style="display:none" onchange="importConfig(event)">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">说明</div>
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.7">
+          · <b>FC</b>：1读线圈 2读离散 3读保持 4读输入<br>
+          · <b>格式</b>：int16/uint16/int32/float32/bit<br>
+          · <b>缩放</b>：显示值 = 原始值 × 缩放 + 偏移<br>
+          · 勾选「曲线」的点位会画到仪表盘示波器<br>
+          · 连续地址会自动合并为一次读取
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== 写入页 ====== -->
+    <div class="page" id="page-write">
+      <div class="card">
+        <div class="card-title">写入控制面板</div>
+        <div id="write-panel"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">手动写入</div>
+        <div class="form-row">
+          <div><label>从站ID</label><input type="number" id="write-slave" value="1"></div>
+          <div><label>功能码</label>
+            <select id="write-fc">
+              <option value="5">05 写单线圈</option>
+              <option value="6" selected>06 写单寄存器</option>
+              <option value="15">15 写多线圈</option>
+              <option value="16">16 写多寄存器</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div><label>地址</label><input type="number" id="write-addr" value="0"></div>
+          <div><label>值</label><input type="text" id="write-val" placeholder="单值 或 逗号分隔多值"></div>
+        </div>
+        <button onclick="manualWrite()">准备写入</button>
+      </div>
+    </div>
+
+    <!-- ====== 历史页 ====== -->
+    <div class="page" id="page-history">
+      <div class="card">
+        <div class="card-title">
+          <span>操作历史</span>
+          <span class="badge-mono" id="hist-count">0</span>
+        </div>
+        <div class="chip-row">
+          <button class="chip hist-filter active" data-t="all">全部</button>
+          <button class="chip hist-filter" data-t="read">读取</button>
+          <button class="chip hist-filter" data-t="write">写入</button>
+          <button class="chip hist-filter" data-t="connect">连接</button>
+          <button class="chip hist-filter" data-t="error">错误</button>
+        </div>
+        <div id="history-list" style="max-height:400px;overflow-y:auto"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-ghost btn-sm" onclick="exportHistory()">导出CSV</button>
+          <button class="btn-danger btn-sm" onclick="clearHistory()">清空</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部Tab栏 -->
+  <nav class="tabbar">
+    <button class="active" data-page="devices" onclick="showPage('devices')"><span class="ic">📡</span>设备</button>
+    <button data-page="dashboard" onclick="showPage('dashboard')"><span class="ic">📊</span>仪表盘</button>
+    <button data-page="config" onclick="showPage('config')"><span class="ic">⚙️</span>配置</button>
+    <button data-page="write" onclick="showPage('write')"><span class="ic">✏️</span>写入</button>
+    <button data-page="history" onclick="showPage('history')"><span class="ic">📋</span>历史</button>
+  </nav>
+</div>
+
+<!-- Toast -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<!-- 设备编辑弹窗 -->
+<div class="modal" id="device-modal">
+  <div class="modal-sheet">
+    <div class="modal-title" id="device-modal-title">添加设备</div>
+    <div class="field-group"><label>设备名称</label><input id="d-name" placeholder="如：产线1 PLC"></div>
+    <div class="form-row">
+      <div style="flex:2"><label>IP地址</label><input id="d-ip" placeholder="192.168.1.100"></div>
+      <div style="flex:1"><label>端口</label><input type="number" id="d-port" value="502"></div>
+    </div>
+    <div class="form-row">
+      <div><label>从站ID</label><input type="number" id="d-slave" value="1" min="1" max="247"></div>
+      <div><label>连接超时(ms)</label><input type="number" id="d-timeout" value="5000"></div>
+    </div>
+    <div class="form-row">
+      <div><label>轮询间隔(ms)</label><input type="number" id="d-poll" value="1000"></div>
+    </div>
+    <div class="field-group"><label>备注</label><input id="d-note" placeholder="可选"></div>
+    <input type="hidden" id="d-id">
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button onclick="saveDevice()">保存</button>
+      <button class="btn-danger" id="device-del-btn" onclick="deleteDevice()" style="display:none">删除</button>
+      <button class="btn-secondary" onclick="closeModal('device-modal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 写入确认弹窗 -->
+<div class="modal" id="write-confirm-modal">
+  <div class="modal-sheet">
+    <div class="modal-title">确认写入</div>
+    <div id="write-confirm-detail" style="font-size:14px;margin-bottom:16px;line-height:1.8"></div>
+    <div style="font-size:12px;color:var(--warning);margin-bottom:12px">⚠ 请长按下方按钮 0.8 秒确认写入</div>
+    <button class="hold-btn" id="hold-confirm-btn" ontouchstart="startHold(event)" ontouchend="endHold(event)" onmousedown="startHold(event)" onmouseup="endHold(event)" onmouseleave="endHold(event)">
+      <span class="fill"></span>
+      <span class="txt">按住确认写入</span>
+    </button>
+    <button class="btn-secondary" style="margin-top:8px" onclick="closeModal('write-confirm-modal')">取消</button>
+  </div>
+</div>
+
+<script>
+/* ========================= AppStore (localStorage) ========================= */
+var Store = {
+  get: function(k, def){ try{ var v = localStorage.getItem(k); return v? JSON.parse(v) : def; }catch(e){ return def; } },
+  set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ toast('存储已满','danger'); return false; } },
+  del: function(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+var K = {
+  devices:'modbus.v3.devices', active:'modbus.v3.activeDeviceId',
+  configs:'modbus.v3.configs', settings:'modbus.v3.settings', history:'modbus.v3.history'
+};
+
+function getDevices(){ return Store.get(K.devices, []); }
+function setDevices(d){ Store.set(K.devices, d); }
+function getActiveDeviceId(){ return Store.get(K.active, null); }
+function setActiveDeviceId(id){ Store.set(K.active, id); }
+function getSettings(){ return Store.get(K.settings, {pollIntervalMs:1000, chartWindow:180}); }
+function setSettings(s){ Store.set(K.settings, s); }
+function getConfigs(){ return Store.get(K.configs, {}); }
+function setConfigs(c){ Store.set(K.configs, c); }
+function getDeviceConfigs(did){ var c = getConfigs(); return c[did] || []; }
+function setDeviceConfigs(did, arr){ var c = getConfigs(); c[did] = arr; setConfigs(c); }
+function getHistory(){ return Store.get(K.history, []); }
+function setHistory(h){ Store.set(K.history, h); }
+
+/* ========================= 全局状态 ========================= */
+var state = {
+  connected:false, activeDevice:null,
+  poll:{ active:false, timer:null, intervalMs:1000, groups:[], pending:{} },
+  chart:{ instance:null, paused:false, window:180, series:{}, sampleCount:0 },
+  history:[], historyFilter:'all'
+};
+
+/* ========================= 工具函数 ========================= */
+function toast(msg, type){
+  var w = document.getElementById('toast-wrap');
+  var d = document.createElement('div');
+  d.className = 'toast ' + (type||'');
+  d.textContent = msg;
+  w.appendChild(d);
+  setTimeout(function(){ d.classList.add('show'); }, 10);
+  setTimeout(function(){ d.classList.remove('show'); setTimeout(function(){ if(d.parentNode) d.remove(); }, 300); }, 2500);
+}
+function ts(){
+  var d = new Date();
+  function p(n){ return (n<10?'0':'')+n; }
+  return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
+function uid(prefix){ return prefix + Date.now().toString(36) + Math.random().toString(36).substr(2,4); }
+function esc(s){ if(s==null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+function refreshPage(){ location.reload(); }
+
+/* ========================= 历史记录 ========================= */
+function addHistory(type, msg, snapshot){
+  var h = getHistory();
+  h.unshift({ ts: Date.now(), time: ts(), type:type, msg:msg, deviceId: state.activeDevice?state.activeDevice.id:null, snapshot: snapshot||null });
+  if(h.length > 500) h = h.slice(0, 500);
+  setHistory(h);
+  state.history = h;
+  renderHistory();
+}
+function clearHistory(){ setHistory([]); state.history=[]; renderHistory(); }
+function exportHistory(){
+  var h = getHistory();
+  if(!h.length){ toast('没有历史记录','danger'); return; }
+  var csv = '时间,类型,消息,快照\n';
+  h.forEach(function(e){
+    csv += [e.time, e.type, '"'+e.msg.replace(/"/g,'""')+'"', '"'+(e.snapshot?JSON.stringify(e.snapshot):'')+'"'].join(',')+'\n';
+  });
+  downloadFile('modbus-history-'+Date.now()+'.csv', csv, 'text/csv');
+  toast('已导出 '+h.length+' 条','success');
+}
+
+/* ========================= 页面导航 ========================= */
+function showPage(id){
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.tabbar button').forEach(function(b){ b.classList.toggle('active', b.dataset.page===id); });
+  if(id==='dashboard') renderDashboard();
+  if(id==='config') renderConfig();
+  if(id==='write') renderWritePanel();
+  if(id==='history') renderHistory();
+  if(id==='devices') renderDevices();
+}
+
+/* ========================= 设备管理 ========================= */
+function renderDevices(){
+  var devs = getDevices();
+  var list = document.getElementById('device-list');
+  document.getElementById('dev-count').textContent = devs.length+' 台';
+  if(!devs.length){ list.innerHTML = '<div class="empty">还没有设备，点击下方添加</div>'; }
+  else {
+    list.innerHTML = devs.map(function(d){
+      var active = getActiveDeviceId()===d.id;
+      return '<div class="list-item">'+
+        '<div class="info">'+
+          '<div class="nm">'+esc(d.name)+' '+(active?'<span class="pill active">当前</span>':'')+'</div>'+
+          '<div class="sub">'+esc(d.ip)+':'+d.port+' / #'+d.slaveId+'</div>'+
+        '</div>'+
+        '<div class="actions">'+
+          (active?'<button class="btn-success btn-sm" onclick="connectDevice()">连接</button>':'<button class="btn-sm" onclick="useDevice(\''+d.id+'\')">切换</button>')+
+          '<button class="btn-ghost btn-sm" onclick="openDeviceEditor(\''+d.id+'\')">编辑</button>'+
+        '</div>'+
+      '</div>';
+    }).join('');
+  }
+  updateTopbar();
+  renderConnStatus();
+}
+function openDeviceEditor(id){
+  document.getElementById('device-modal-title').textContent = id?'编辑设备':'添加设备';
+  document.getElementById('device-del-btn').style.display = id?'block':'none';
+  if(id){
+    var d = getDevices().find(function(x){return x.id===id;});
+    if(d){
+      document.getElementById('d-name').value=d.name;
+      document.getElementById('d-ip').value=d.ip;
+      document.getElementById('d-port').value=d.port;
+      document.getElementById('d-slave').value=d.slaveId;
+      document.getElementById('d-timeout').value=d.connectTimeoutMs;
+      document.getElementById('d-poll').value=d.pollIntervalMs;
+      document.getElementById('d-note').value=d.note||'';
+      document.getElementById('d-id').value=d.id;
+    }
+  } else {
+    document.getElementById('d-name').value='';
+    document.getElementById('d-ip').value='192.168.1.100';
+    document.getElementById('d-port').value='502';
+    document.getElementById('d-slave').value='1';
+    document.getElementById('d-timeout').value='5000';
+    document.getElementById('d-poll').value='1000';
+    document.getElementById('d-note').value='';
+    document.getElementById('d-id').value='';
+  }
+  document.getElementById('device-modal').classList.add('show');
+}
+function saveDevice(){
+  var id = document.getElementById('d-id').value;
+  var d = {
+    name: document.getElementById('d-name').value || '未命名设备',
+    ip: document.getElementById('d-ip').value || '192.168.1.100',
+    port: parseInt(document.getElementById('d-port').value)||502,
+    slaveId: parseInt(document.getElementById('d-slave').value)||1,
+    connectTimeoutMs: parseInt(document.getElementById('d-timeout').value)||5000,
+    pollIntervalMs: parseInt(document.getElementById('d-poll').value)||1000,
+    note: document.getElementById('d-note').value
+  };
+  var devs = getDevices();
+  if(id){
+    var idx = devs.findIndex(function(x){return x.id===id;});
+    d.id=id; d.createdAt=devs[idx].createdAt; d.updatedAt=Date.now();
+    devs[idx]=d;
+  } else {
+    d.id=uid('dev-'); d.createdAt=Date.now(); d.updatedAt=d.createdAt;
+    devs.push(d);
+  }
+  setDevices(devs);
+  closeModal('device-modal');
+  renderDevices();
+  toast('已保存','success');
+}
+function deleteDevice(){
+  var id = document.getElementById('d-id').value;
+  if(!id) return;
+  if(!confirm('确认删除该设备？关联的配置也会删除。')) return;
+  var devs = getDevices().filter(function(x){return x.id!==id;});
+  setDevices(devs);
+  var c = getConfigs(); delete c[id]; setConfigs(c);
+  if(getActiveDeviceId()===id) setActiveDeviceId(null);
+  closeModal('device-modal');
+  renderDevices();
+  toast('已删除','success');
+}
+function useDevice(id){
+  setActiveDeviceId(id);
+  state.activeDevice = getDevices().find(function(x){return x.id===id;});
+  if(state.connected){ ModbusNative.disconnect(); }
+  renderDevices();
+  toast('已切换到 '+state.activeDevice.name,'success');
+}
+function connectDevice(){
+  if(!state.activeDevice){ toast('请先选择设备','danger'); return; }
+  var d = state.activeDevice;
+  addHistory('connect','正在连接 '+d.ip+':'+d.port+' #'+d.slaveId);
+  ModbusNative.connect(d.ip, d.port, d.slaveId, d.connectTimeoutMs||5000);
+}
+function exportDevices(){
+  var devs = getDevices();
+  if(!devs.length){ toast('没有设备','danger'); return; }
+  var data = { schema:'modbus.devices.v1', exportedAt:Date.now(), devices:devs };
+  downloadFile('modbus-devices-'+Date.now()+'.json', JSON.stringify(data,null,2), 'application/json');
+  toast('已导出 '+devs.length+' 台','success');
+}
+function importDevices(ev){
+  var f = ev.target.files[0]; if(!f) return;
+  var r = new FileReader();
+  r.onload = function(){
+    try{
+      var data = JSON.parse(r.result);
+      var devs = data.devices || data;
+      if(!Array.isArray(devs)) throw 'bad';
+      setDevices(devs);
+      renderDevices();
+      toast('已导入 '+devs.length+' 台','success');
+    }catch(e){ toast('导入失败：文件格式错误','danger'); }
+  };
+  r.readAsText(f); ev.target.value='';
+}
+
+/* ========================= 配置管理 ========================= */
+var FORMAT_LIST = ['int16','uint16','int32','float32','bit'];
+var FC_LIST = [1,2,3,4];
+function getConfigPoints(){
+  if(!state.activeDevice) return [];
+  return getDeviceConfigs(state.activeDevice.id);
+}
+function setConfigPoints(arr){
+  if(!state.activeDevice) return;
+  setDeviceConfigs(state.activeDevice.id, arr);
+}
+function renderConfig(){
+  var pts = getConfigPoints();
+  document.getElementById('cfg-count').textContent = pts.length+' 个';
+  var wrap = document.getElementById('config-rows');
+  if(!pts.length){ wrap.innerHTML = '<div class="empty" style="padding:20px">还没有配置点位，点击下方添加</div>'; return; }
+  var palette = ['#7C5CFC','#22D3EE','#34D399','#FBBF24','#F87171','#A78BFA','#60A5FA','#FB923C'];
+  wrap.innerHTML = pts.map(function(p,i){
+    return '<div class="config-row">'+
+      '<input value="'+esc(p.name)+'" onchange="updateCfg('+i+',\'name\',this.value)">'+
+      '<select onchange="updateCfg('+i+',\'fc\',parseInt(this.value))">'+FC_LIST.map(function(f){return '<option value="'+f+'"'+(p.fc===f?' selected':'')+'>F'+f+'</option>';}).join('')+'</select>'+
+      '<input type="number" value="'+p.addr+'" onchange="updateCfg('+i+',\'addr\',parseInt(this.value))">'+
+      '<select onchange="updateCfg('+i+',\'format\',this.value)">'+FORMAT_LIST.map(function(f){return '<option value="'+f+'"'+(p.format===f?' selected':'')+'>'+f+'</option>';}).join('')+'</select>'+
+      '<input type="number" step="0.1" value="'+p.scale+'" onchange="updateCfg('+i+',\'scale\',parseFloat(this.value))">'+
+      '<input value="'+esc(p.unit||'')+'" placeholder="单位" onchange="updateCfg('+i+',\'unit\',this.value)">'+
+      '<input type="checkbox" class="chk" '+(p.chart?'checked':'')+' onchange="updateCfg('+i+',\'chart\',this.checked)">'+
+      '<button class="icon-btn" onclick="removeCfg('+i+')" style="width:24px;height:24px;font-size:16px;color:var(--danger)">✕</button>'+
+    '</div>';
+  }).join('');
+}
+function addConfigRow(){
+  var pts = getConfigPoints();
+  var palette = ['#7C5CFC','#22D3EE','#34D399','#FBBF24','#F87171','#A78BFA','#60A5FA','#FB923C'];
+  pts.push({ id:uid('pt-'), name:'点位'+(pts.length+1), fc:3, addr:0, count:1, format:'int16', scale:1, offset:0, unit:'', writable:false, writeFc:6, writeAddr:0, min:0, max:65535, chart:pts.length<8, color:palette[pts.length%8] });
+  setConfigPoints(pts);
+  renderConfig();
+}
+function updateCfg(i, field, val){
+  var pts = getConfigPoints();
+  if(!pts[i]) return;
+  pts[i][field] = val;
+  if(field==='addr'){ pts[i].writeAddr = val; }
+  setConfigPoints(pts);
+}
+function removeCfg(i){
+  var pts = getConfigPoints();
+  pts.splice(i,1);
+  setConfigPoints(pts);
+  renderConfig();
+}
+function exportConfig(){
+  var pts = getConfigPoints();
+  if(!pts.length){ toast('没有配置','danger'); return; }
+  var d = state.activeDevice;
+  var data = { schema:'modbus.config.v1', deviceId:d.id, deviceName:d.name, points:pts };
+  downloadFile('modbus-config-'+d.name+'-'+Date.now()+'.json', JSON.stringify(data,null,2), 'application/json');
+  toast('已导出 '+pts.length+' 个点位','success');
+}
+function importConfig(ev){
+  var f = ev.target.files[0]; if(!f) return;
+  if(!state.activeDevice){ toast('请先选择设备','danger'); ev.target.value=''; return; }
+  var r = new FileReader();
+  r.onload = function(){
+    try{
+      var data = JSON.parse(r.result);
+      var pts = data.points || data;
+      if(!Array.isArray(pts)) throw 'bad';
+      setConfigPoints(pts);
+      renderConfig();
+      toast('已导入 '+pts.length+' 个点位','success');
+    }catch(e){ toast('导入失败：文件格式错误','danger'); }
+  };
+  r.readAsText(f); ev.target.value='';
+}
+
+/* ========================= 快速扫描 ========================= */
+function quickScan(){
+  if(!state.activeDevice){ toast('请先选择设备','danger'); return; }
+  var addr = parseInt(document.getElementById('scan-addr').value) || 0;
+  var count = parseInt(document.getElementById('scan-count').value) || 10;
+  var fc = parseInt(document.getElementById('scan-fc').value) || 3;
+  var fmt = document.getElementById('scan-format').value || 'float32';
+  var prefix = document.getElementById('scan-prefix').value || '寄存器';
+  if(count < 1 || count > 125){ toast('数量范围 1~125','danger'); return; }
+
+  var pts = getConfigPoints();
+  var palette = ['#7C5CFC','#22D3EE','#34D399','#FBBF24','#F87171','#A78BFA','#60A5FA','#FB923C'];
+  var step = (fmt==='float32' || fmt==='int32') ? 2 : 1;
+
+  // count 含义统一为「点位数量」而不是「寄存器数量」,
+  // float32/int32 每个点自动占 2 个寄存器, 实际读取寄存器数 = count*step
+  var regCount = count * step;
+  if(regCount > 125){ toast('寄存器数 '+regCount+' 超过 125 上限, 请减少点位数量','danger'); return; }
+  if(addr + regCount - 1 > 65535){ toast('地址范围超出 65535, 请减小起始地址或数量','danger'); return; }
+
+  var added = 0;
+  for(var i = 0; i < regCount; i += step){
+    var a = addr + i;
+    var name = prefix + (count > 1 ? '_' + (added + 1) : '');
+    pts.push({
+      id: uid('pt-'), name: name, fc: fc, addr: a, count: step,
+      format: fmt, scale: 1, offset: 0, unit: '',
+      writable: false, writeFc: 6, writeAddr: a,
+      min: 0, max: 65535, chart: added < 8,
+      color: palette[added % 8]
+    });
+    added++;
+  }
+  setConfigPoints(pts);
+  renderConfig();
+  toast('已添加 '+added+' 个点位 (占用 '+regCount+' 个寄存器, 地址 '+(addr+1)+'~'+(addr+regCount)+')','success');
+}
+
+/* ========================= 格式化解析 ========================= */
+function applyFormat(raw, pt, nextRaw){
+  var f = pt.format || 'int16';
+  var scale = pt.scale||1, offset = pt.offset||0;
+  var v;
+  if(f==='uint16'){ v = raw & 0xFFFF; }
+  else if(f==='int16'){ v = raw & 0x8000 ? raw - 0x10000 : raw; }
+  else if(f==='int32'){
+    // 两个连续寄存器拼成 32 位有符号整数 (ABCD)
+    var hi = raw & 0xFFFF, lo = (nextRaw||0) & 0xFFFF;
+    v = (hi << 16) | lo;
+    if(v & 0x80000000) v = v - 0x100000000;
+  }
+  else if(f==='float32'){
+    // 两个连续寄存器拼成 32 位浮点数 (ABCD big-endian)
+    var hi = raw & 0xFFFF, lo = (nextRaw||0) & 0xFFFF;
+    var buf = new ArrayBuffer(4);
+    var dv = new DataView(buf);
+    dv.setUint16(0, hi, false); // big-endian
+    dv.setUint16(2, lo, false);
+    v = dv.getFloat32(0, false);
+    if(isNaN(v) || !isFinite(v)) v = 0;
+  }
+  else { v = raw; }
+  return v * scale + offset;
+}
+
+/* ========================= 监控组计算 ========================= */
+function computeGroups(pts){
+  // 按 (fc, slaveId) 分组，合并连续地址
+  var byKey = {};
+  pts.forEach(function(p){
+    if(!p.chart && !p.writable) return; // 至少显示或画曲线
+    var key = p.fc+'_'+(state.activeDevice?state.activeDevice.slaveId:1);
+    if(!byKey[key]) byKey[key] = { fc:p.fc, slaveId:(state.activeDevice?state.activeDevice.slaveId:1), points:[] };
+    byKey[key].points.push(p);
+  });
+  var groups = [];
+  Object.keys(byKey).forEach(function(k){
+    var g = byKey[k];
+    g.points.sort(function(a,b){ return a.addr - b.addr; });
+    // 合并连续地址为最大跨度（简化：取min addr到max addr+count-1）
+    var minA = g.points[0].addr;
+    var maxEnd = g.points.reduce(function(m,p){ return Math.max(m, p.addr + (p.count||1)); }, 0);
+    var count = maxEnd - minA;
+    if(count > 125) count = 125; // Modbus限制
+    g.id = g.fc * 100000 + minA;
+    g.addr = minA;
+    g.count = count;
+    groups.push(g);
+  });
+  return groups;
+}
+
+/* ========================= 仪表盘 ========================= */
+function renderDashboard(){
+  renderLiveTable();
+  initChart();
+  renderPollInfo();
+}
+function renderLiveTable(){
+  var pts = getConfigPoints().filter(function(p){ return p.chart || true; });
+  var tb = document.getElementById('live-tbody');
+  if(!pts.length){ tb.innerHTML = '<tr><td colspan="5" class="empty">到配置页添加点位</td></tr>'; return; }
+  tb.innerHTML = pts.map(function(p){
+    var raw = p._lastRaw != null ? p._lastRaw : '—';
+    var disp = p._lastScaled != null ? p._lastScaled : '—';
+    return '<tr><td>'+esc(p.name)+'</td><td class="mono">'+p.addr+'</td><td class="mono">'+(raw==='—'?'—':raw)+'</td><td class="mono">'+(disp==='—'?'—':disp)+'</td><td>'+esc(p.unit||'')+'</td></tr>';
+  }).join('');
+}
+function renderPollInfo(){
+  var pts = getConfigPoints();
+  var info = document.getElementById('poll-info');
+  if(!state.activeDevice) info.textContent = '请先到设备页选择设备';
+  else if(!pts.length) info.textContent = '请到配置页添加寄存器点位';
+  else info.textContent = '已配置 '+pts.length+' 个点位，可启动轮询';
+}
+function renderConnStatus(){
+  var el = document.getElementById('conn-status');
+  if(!state.activeDevice) el.innerHTML = '<div class="empty">未选择设备</div>';
+  else if(!state.connected) el.innerHTML = '<div>设备：<b>'+esc(state.activeDevice.name)+'</b><br>'+esc(state.activeDevice.ip)+':'+state.activeDevice.port+' #'+state.activeDevice.slaveId+'<br><br><button onclick="connectDevice()">连接</button></div>';
+  else el.innerHTML = '<div style="color:var(--success)">● 已连接 <b>'+esc(state.activeDevice.name)+'</b><br>'+esc(state.activeDevice.ip)+':'+state.activeDevice.port+' #'+state.activeDevice.slaveId+'<br><br><button class="btn-danger" onclick="ModbusNative.disconnect()">断开</button></div>';
+}
+
+/* ========================= 示波器 ========================= */
+function initChart(){
+  if(state.chart.instance) return;
+  var ctx = document.getElementById('chart');
+  if(!ctx || typeof Chart === 'undefined') return;
+  state.chart.instance = new Chart(ctx, {
+    type:'line',
+    data:{ labels:[], datasets:[] },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{ legend:{ labels:{ color:'#9CA3AF', font:{size:11} } } },
+      scales:{
+        x:{ ticks:{color:'#6B7280',font:{size:9}}, grid:{color:'#1F232B'} },
+        y:{ ticks:{color:'#6B7280',font:{size:10}}, grid:{color:'#1F232B'} }
+      },
+      elements:{ point:{radius:0}, line:{borderWidth:1.5,tension:0.2} }
+    }
+  });
+}
+function ensureSeries(pt){
+  if(state.chart.series[pt.id]) return state.chart.series[pt.id];
+  var N = 600;
+  var s = { id:pt.id, label:pt.name, color:pt.color||'#7C5CFC', buf:new Array(N).fill(null), head:0, count:0 };
+  state.chart.series[pt.id] = s;
+  if(state.chart.instance){
+    state.chart.instance.data.datasets.push({
+      label:s.label, data:[], borderColor:s.color, backgroundColor:s.color+'22',
+      fill:false, tension:0.2
+    });
+  }
+  return s;
+}
+function pushSample(ptId, val){
+  var s = state.chart.series[ptId]; if(!s) return;
+  s.buf[s.head] = val;
+  s.head = (s.head+1) % s.buf.length;
+  s.count = Math.min(s.count+1, s.buf.length);
+}
+function renderChartTick(){
+  if(!state.chart.instance || state.chart.paused) return;
+  var win = state.chart.window;
+  var start = (state.chart.sampleCount > win) ? state.chart.sampleCount - win : 0;
+  // labels
+  var labels = [];
+  for(var i=0;i<Math.min(win, state.chart.sampleCount);i++) labels.push('');
+  state.chart.instance.data.labels = labels;
+  // each series
+  Object.keys(state.chart.series).forEach(function(id, si){
+    var s = state.chart.series[id];
+    var data = [];
+    var len = Math.min(win, s.count);
+    var startIdx = (s.head - len + s.buf.length) % s.buf.length;
+    for(var i=0;i<len;i++){
+      var v = s.buf[(startIdx+i) % s.buf.length];
+      data.push(v);
+    }
+    while(data.length < win) data.push(null);
+    if(state.chart.instance.data.datasets[si]){
+      state.chart.instance.data.datasets[si].data = data;
+    }
+  });
+  state.chart.instance.update('none');
+  document.getElementById('sample-count').textContent = state.chart.sampleCount + ' 采样';
+}
+function toggleChartPause(){
+  state.chart.paused = !state.chart.paused;
+  document.getElementById('chart-pause-btn').textContent = state.chart.paused?'▶ 继续':'⏸ 暂停';
+  if(!state.chart.paused) renderChartTick();
+}
+document.querySelectorAll('.w-chip').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.w-chip').forEach(function(x){ x.classList.remove('active'); });
+    b.classList.add('active');
+    state.chart.window = parseInt(b.dataset.w);
+    renderChartTick();
+  });
+});
+
+/* ========================= 轮询 ========================= */
+document.querySelectorAll('.poll-chip').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.poll-chip').forEach(function(x){ x.classList.remove('active'); });
+    b.classList.add('active');
+    state.poll.intervalMs = parseInt(b.dataset.ms);
+    var s = getSettings(); s.pollIntervalMs = state.poll.intervalMs; setSettings(s);
+    if(state.poll.active){ stopPoll(); startPoll(); }
+  });
+});
+function togglePoll(){
+  if(state.poll.active) stopPoll();
+  else startPoll();
+}
+function startPoll(){
+  if(!state.connected){ toast('请先连接设备','danger'); return; }
+  var pts = getConfigPoints();
+  if(!pts.length){ toast('请先配置点位','danger'); return; }
+  state.poll.groups = computeGroups(pts);
+  if(!state.poll.groups.length){ toast('没有可轮询的点位','danger'); return; }
+  state.poll.active = true;
+  var btn = document.getElementById('poll-btn');
+  btn.textContent = '⏸ 停止'; btn.className = 'btn-warn';
+  document.getElementById('poll-badge').textContent = '运行中 · '+state.poll.intervalMs+'ms';
+  schedulePoll(0);
+  addHistory('read','启动轮询 '+state.poll.groups.length+'组 · '+state.poll.intervalMs+'ms');
+}
+function stopPoll(){
+  state.poll.active = false;
+  if(state.poll.timer){ clearTimeout(state.poll.timer); state.poll.timer=null; }
+  var btn = document.getElementById('poll-btn');
+  btn.textContent = '▶ 启动'; btn.className = 'btn-success';
+  document.getElementById('poll-badge').textContent = '已停止';
+}
+function schedulePoll(delay){
+  state.poll.timer = setTimeout(function(){
+    if(!state.poll.active) return;
+    if(state.connected){
+      var spec = state.poll.groups.map(function(g){
+        return { id:g.id, slaveId:g.slaveId, fc:g.fc, addr:g.addr, count:g.count };
+      });
+      ModbusNative.readBatch(JSON.stringify(spec));
+    }
+    schedulePoll(state.poll.intervalMs);
+  }, delay);
+}
+
+/* 路由：根据 reqId(=组id) 找到对应组，分发数据 */
+function routeData(reqId, slaveId, fc, addr, count, data){
+  var g = null;
+  for(var i=0;i<state.poll.groups.length;i++){
+    if(state.poll.groups[i].id === reqId){ g = state.poll.groups[i]; break; }
+  }
+  var pts = getConfigPoints();
+  // 将数据按地址索引
+  var byAddr = {};
+  data.forEach(function(d){ byAddr[d.addr] = d; });
+  // 更新点位
+  pts.forEach(function(p){
+    if(g && (p.fc !== g.fc)) return;
+    var rawVal = byAddr[p.addr];
+    if(rawVal === undefined) return;
+    p._lastRaw = rawVal.raw;
+    // float32/int32 需要下一个寄存器
+    var nextRaw = null;
+    if(p.format==='float32' || p.format==='int32'){
+      var next = byAddr[p.addr + 1];
+      if(next) nextRaw = next.raw;
+    }
+    p._lastScaled = applyFormat(rawVal.raw, p, nextRaw);
+    if(p.chart){
+      ensureSeries(p);
+      pushSample(p.id, p._lastScaled);
+    }
+  });
+  setConfigPoints(pts);
+  state.chart.sampleCount++;
+  renderLiveTable();
+  renderChartTick();
+}
+
+/* ========================= 写入控制面板 ========================= */
+function renderWritePanel(){
+  var pts = getConfigPoints().filter(function(p){ return p.writable; });
+  var el = document.getElementById('write-panel');
+  if(!pts.length){ el.innerHTML = '<div class="empty">没有可写点位。到配置页勾选「可写」</div>'; return; }
+  el.innerHTML = pts.map(function(p,i){
+    if(p.writeFc === 5){
+      return '<div class="card" style="margin-bottom:8px;padding:10px">'+
+        '<div style="font-weight:600;margin-bottom:6px">'+esc(p.name)+' <span class="tag fc">F05</span></div>'+
+        '<div style="display:flex;gap:8px"><button class="btn-success" style="flex:1" onclick="prepareWrite('+i+',true)">ON</button><button class="btn-danger" style="flex:1" onclick="prepareWrite('+i+',false)">OFF</button></div>'+
+        '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">地址 '+p.writeAddr+'</div>'+
+      '</div>';
+    } else {
+      var range = (p.max!=null && p.min!=null && p.max>p.min);
+      return '<div class="card" style="margin-bottom:8px;padding:10px">'+
+        '<div style="font-weight:600;margin-bottom:6px">'+esc(p.name)+' <span class="tag fc">F'+p.writeFc+'</span> <span style="font-size:11px;color:var(--text-muted)">'+esc(p.unit||'')+'</span></div>'+
+        (range ? '<div class="range-display"><span id="wv-'+i+'">'+(p.min)+'</span><span style="font-size:11px;color:var(--text-muted)">'+p.min+'~'+p.max+'</span></div><input type="range" min="'+p.min+'" max="'+p.max+'" step="'+(p.scale||1)+'" value="'+p.min+'" oninput="document.getElementById(\'wv-'+i+'\').textContent=this.value" id="ws-'+i+'">' : '<input type="number" id="ws-'+i+'" placeholder="输入值" step="'+(p.scale||1)+'">')+
+        '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">地址 '+p.writeAddr+'</div>'+
+        '<button style="margin-top:6px" onclick="prepareWrite('+i+', document.getElementById(\'ws-'+i+'\').value)">准备写入</button>'+
+      '</div>';
+    }
+  }).join('');
+}
+var pendingWrite = null;
+function prepareWrite(idx, val){
+  var pts = getConfigPoints().filter(function(p){ return p.writable; });
+  if(!pts[idx]) return;
+  var p = pts[idx];
+  pendingWrite = { point:p, value:val };
+  var detail = '点位：<b>'+esc(p.name)+'</b><br>功能码：F'+p.writeFc+'<br>地址：'+p.writeAddr+'<br>从站：'+(state.activeDevice?state.activeDevice.slaveId:1)+'<br>写入值：<b style="color:var(--value)">'+val+'</b>';
+  document.getElementById('write-confirm-detail').innerHTML = detail;
+  document.getElementById('write-confirm-modal').classList.add('show');
+}
+function manualWrite(){
+  var slave = parseInt(document.getElementById('write-slave').value)||1;
+  var fc = parseInt(document.getElementById('write-fc').value);
+  var addr = parseInt(document.getElementById('write-addr').value)||0;
+  var val = document.getElementById('write-val').value;
+  pendingWrite = { manual:true, slave:slave, fc:fc, addr:addr, value:val };
+  var detail = '手动写入<br>功能码：F'+fc+'<br>从站：'+slave+'<br>地址：'+addr+'<br>写入值：<b style="color:var(--value)">'+esc(val)+'</b>';
+  document.getElementById('write-confirm-detail').innerHTML = detail;
+  document.getElementById('write-confirm-modal').classList.add('show');
+}
+/* 按住确认 */
+var holdTimer = null;
+function startHold(e){
+  e.preventDefault();
+  var btn = document.getElementById('hold-confirm-btn');
+  var fill = btn.querySelector('.fill');
+  btn.classList.add('confirming');
+  fill.style.width = '0%';
+  setTimeout(function(){ fill.style.width = '100%'; }, 20);
+  holdTimer = setTimeout(function(){ executePendingWrite(); }, 800);
+}
+function endHold(e){
+  if(e) e.preventDefault();
+  var btn = document.getElementById('hold-confirm-btn');
+  var fill = btn.querySelector('.fill');
+  btn.classList.remove('confirming');
+  fill.style.width = '0%';
+  if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
+}
+function executePendingWrite(){
+  if(!pendingWrite) return;
+  holdTimer = null;
+  closeModal('write-confirm-modal');
+  var w = pendingWrite;
+  pendingWrite = null;
+  var reqId = Date.now() & 0x7FFFFFFF;
+  if(w.manual){
+    var slave = w.slave, fc = w.fc, addr = w.addr, val = w.value;
+    addHistory('write','手动写入 F'+fc+' @'+addr+' = '+val);
+    if(fc===5){ ModbusNative.writeCoil(reqId, slave, addr, val==='1'||val==='true'||val==='on'); }
+    else if(fc===6){ ModbusNative.writeRegister(reqId, slave, addr, parseInt(val)||0); }
+    else if(fc===15){ ModbusNative.writeMultipleCoils(reqId, slave, addr, val); }
+    else if(fc===16){ ModbusNative.writeMultipleRegisters(reqId, slave, addr, val); }
+  } else {
+    var p = w.point;
+    var slave = state.activeDevice?state.activeDevice.slaveId:1;
+    addHistory('write','写入 '+p.name+' F'+p.writeFc+' @'+p.writeAddr+' = '+w.value);
+    if(p.writeFc===5){ ModbusNative.writeCoil(reqId, slave, p.writeAddr, w.value===true||w.value==='1'||w.value==='true'); }
+    else if(p.writeFc===6){ ModbusNative.writeRegister(reqId, slave, p.writeAddr, parseFloat(w.value)||0); }
+    else if(p.writeFc===15){ ModbusNative.writeMultipleCoils(reqId, slave, p.writeAddr, String(w.value)); }
+    else if(p.writeFc===16){ ModbusNative.writeMultipleRegisters(reqId, slave, p.writeAddr, String(w.value)); }
+  }
+}
+
+/* ========================= 历史渲染 ========================= */
+function renderHistory(){
+  var h = getHistory();
+  state.history = h;
+  document.getElementById('hist-count').textContent = h.length+' 条';
+  var filter = state.historyFilter;
+  var filtered = filter==='all' ? h : h.filter(function(e){ return e.type===filter; });
+  var el = document.getElementById('history-list');
+  if(!filtered.length){ el.innerHTML = '<div class="empty">暂无记录</div>'; return; }
+  el.innerHTML = filtered.map(function(e){
+    return '<div class="history-item '+e.type+'"><span class="time">'+e.time+'</span><span class="msg">'+esc(e.msg)+'</span></div>';
+  }).join('');
+}
+document.querySelectorAll('.hist-filter').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.hist-filter').forEach(function(x){ x.classList.remove('active'); });
+    b.classList.add('active');
+    state.historyFilter = b.dataset.t;
+    renderHistory();
+  });
+});
+
+/* ========================= 下载 ========================= */
+function downloadFile(name, content, type){
+  var blob = new Blob([content], {type:type});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 100);
+}
+
+/* ========================= 顶栏 ========================= */
+function updateTopbar(){
+  var dot = document.getElementById('topbar-dot');
+  var name = document.getElementById('topbar-dev');
+  if(state.activeDevice){ name.textContent = state.activeDevice.name; }
+  else { name.textContent = '未选择设备'; }
+  dot.className = 'dot' + (state.connected?' on':(state._connErr?' err':''));
+}
+
+/* ========================= 原生回调 ========================= */
+window.onModbusStatus = function(reqId, status, msg){
+  if(status==='connected'){
+    state.connected = true; state._connErr=false;
+    toast(msg,'success');
+    addHistory('connect', msg);
+  } else if(status==='disconnected'){
+    state.connected = false;
+    if(state.poll.active) stopPoll();
+    toast(msg);
+    addHistory('connect', msg);
+  } else if(status==='error'){
+    state._connErr = true; state.connected = false;
+    toast(msg,'danger');
+    addHistory('error', msg);
+  }
+  updateTopbar();
+  renderConnStatus();
+};
+window.onModbusData = function(reqId, slaveId, fc, addr, count, data){
+  routeData(reqId, slaveId, fc, addr, count, data);
+};
+window.onModbusError = function(reqId, msg){
+  toast(msg,'danger');
+  addHistory('error', msg);
+};
+window.onModbusWriteOk = function(reqId, msg){
+  toast(msg,'success');
+  addHistory('write', msg);
+};
+
+/* ========================= 初始化 ========================= */
+(function init(){
+  var s = getSettings();
+  state.poll.intervalMs = s.pollIntervalMs || 1000;
+  state.chart.window = s.chartWindow || 180;
+  // 设置轮询间隔按钮
+  document.querySelectorAll('.poll-chip').forEach(function(b){
+    b.classList.toggle('active', parseInt(b.dataset.ms)===state.poll.intervalMs);
+  });
+  // 设置窗口按钮
+  document.querySelectorAll('.w-chip').forEach(function(b){
+    b.classList.toggle('active', parseInt(b.dataset.w)===state.chart.window);
+  });
+  // 活动设备
+  var aid = getActiveDeviceId();
+  if(aid){
+    state.activeDevice = getDevices().find(function(x){return x.id===aid;}) || null;
+  }
+  updateTopbar();
+  renderDevices();
+  // 如果没设备，自动弹出添加框
+  if(!getDevices().length){
+    setTimeout(function(){ openDeviceEditor(null); }, 300);
+  }
+})();
+</script>
+</body>
+</html>
